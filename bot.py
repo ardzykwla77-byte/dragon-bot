@@ -44,11 +44,11 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = get_user(data, user.id, user.username or user.first_name)
     save_data(data)
     keyboard = [
-        [InlineKeyboardButton("🛒 المتجر", url="https://t.me/DRAGOON_STOORE"),
+        [InlineKeyboardButton("🛒 المتجر", url="https://t.me/dragoon_stoore"),
          InlineKeyboardButton("🎁 نقاطي", callback_data="points")],
         [InlineKeyboardButton("👑 رتبتي", callback_data="rank"),
          InlineKeyboardButton("🏆 صدارة الشهر", callback_data="top")],
-        [InlineKeyboardButton("💬 الدعم", url="https://t.DRAAGON_STORE")],
+        [InlineKeyboardButton("💬 الدعم", url="https://t.me/draagon_store")],
     ]
     text = f"""🐉 👑 𝐃𝐑𝐀𝐆𝐎𝐍 𝐒𝐓𝐎𝐑𝐄 👑 🐉
 
