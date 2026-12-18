@@ -5,7 +5,6 @@ from telegram.ext import Application, CommandHandler, CallbackQueryHandler, Cont
 TOKEN = os.getenv("BOT_TOKEN")
 DATA_FILE = "data.json"
 
-# الرتب
 RANKS = [
     (0, "🥉 برونزي"),
     (500, "🥈 فضي"),
@@ -38,18 +37,20 @@ def get_user(data, user_id, username):
         data[str(user_id)] = {"name": username, "points": 0, "total_spent": 0}
     return data[str(user_id)]
 
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    data = load_data()
-    user = update.effective_user
-    u = get_user(data, user.id, user.username or user.first_name)
-    save_data(data)
-    keyboard = [
+def main_keyboard():
+    return InlineKeyboardMarkup([
         [InlineKeyboardButton("🛒 المتجر", url="https://t.me/dragoon_stoore"),
          InlineKeyboardButton("🎁 نقاطي", callback_data="points")],
         [InlineKeyboardButton("👑 رتبتي", callback_data="rank"),
          InlineKeyboardButton("🏆 صدارة الشهر", callback_data="top")],
         [InlineKeyboardButton("💬 الدعم", url="https://t.me/draagon_store")],
-    ]
+    ])
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    data = load_data()
+    user = update.effective_user
+    u = get_user(data, user.id, user.username or user.first_name)
+    save_data(data)
     text = f"""🐉 👑 𝐃𝐑𝐀𝐆𝐎𝐍 𝐒𝐓𝐎𝐑𝐄 👑 🐉
 
 أهلا بيك يا {user.first_name} 🎮
@@ -61,16 +62,34 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 اختار من تحت 👇"""
     if update.callback_query:
-        await update.callback_query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard))
+        # امسح الرسالة القديمة وارسل جديدة
+        try:
+            await update.callback_query.message.delete()
+        except:
+            pass
+        await update.callback_query.message.reply_text(text, reply_markup=main_keyboard())
     else:
-        await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard))
+        await update.message.reply_text(text, reply_markup=main_keyboard())
 
 async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
+    # 1. امسح الأزرار القديمة طوالي أول ما يضغط
+    try:
+        await query.edit_message_reply_markup(reply_markup=None)
+    except:
+        pass
+    try:
+        await query.message.delete()
+    except:
+        pass
+
     data = load_data()
     user = query.from_user
     u = get_user(data, user.id, user.username or user.first_name)
+    save_data(data)
+
+    back_kb = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 رجوع", callback_data="back")]])
 
     if query.data == "points":
         text = f"""🎁 نقاطك
@@ -80,8 +99,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 💡 كل 1000 نقطة = 60 شدة ببجي
 💡 كل عملية شراء بتديك نقاط"""
-        kb = [[InlineKeyboardButton("🔙 رجوع", callback_data="back")]]
-        await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(kb))
+        await query.message.reply_text(text, reply_markup=back_kb)
 
     elif query.data == "rank":
         text = "👑 الرتب:\n\n"
@@ -89,8 +107,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             mark = "✅" if u['points'] >= min_p else "🔒"
             text += f"{mark} {name} - من {min_p} نقطة\n"
         text += f"\nرتبتك الحالية: {get_rank(u['points'])}"
-        kb = [[InlineKeyboardButton("🔙 رجوع", callback_data="back")]]
-        await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(kb))
+        await query.message.reply_text(text, reply_markup=back_kb)
 
     elif query.data == "top":
         sorted_users = sorted(data.items(), key=lambda x: x[1]['points'], reverse=True)[:10]
@@ -100,20 +117,19 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             text += f"{medal} {info['name']} - {info['points']} نقطة\n"
         if not sorted_users:
             text += "لسه مافي زول، كن انت الأول 🐉"
-        kb = [[InlineKeyboardButton("🔙 رجوع", callback_data="back")]]
-        await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(kb))
+        await query.message.reply_text(text, reply_markup=back_kb)
 
     elif query.data == "shop":
         text = """🛒 المتجر - 𝐃𝐑𝐀𝐆𝐎𝐍 𝐒𝐓𝐎𝐑𝐄
 
 اختر اللعبة:"""
-        kb = [
+        kb = InlineKeyboardMarkup([
             [InlineKeyboardButton("🔥 ببجي موبايل", callback_data="pubg")],
             [InlineKeyboardButton("🎯 فري فاير", callback_data="freefire")],
             [InlineKeyboardButton("📱 تطبيقات بريميوم", callback_data="apps")],
             [InlineKeyboardButton("🔙 رجوع", callback_data="back")],
-        ]
-        await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(kb))
+        ])
+        await query.message.reply_text(text, reply_markup=kb)
 
     elif query.data in ["pubg", "freefire", "apps"]:
         names = {"pubg": "ببجي موبايل", "freefire": "فري فاير", "apps": "تطبيقات بريميوم"}
@@ -125,18 +141,9 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 - ID حسابك
 
 وسيتم الرد عليك بسرعة ⚡"""
-        kb = [[InlineKeyboardButton("💬 اطلب من الدعم", url="https://t.me/BotDragonStoreBot")],
-              [InlineKeyboardButton("🔙 رجوع", callback_data="back")]]
-        await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(kb))
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton("💬 اطلب من الدعم", url="https://t.me/BotDragonStoreBot")],
+              [InlineKeyboardButton("🔙 رجوع", callback_data="back")]])
+        await query.message.reply_text(text, reply_markup=kb)
 
     elif query.data == "back":
-        await start(update, context)
-
-def main():
-    app = Application.builder().token(TOKEN).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CallbackQueryHandler(button_handler))
-    print("Bot is running...")
-    app.run_polling()
-if __name__ == "__main__":
-    main()
+        await start(u
