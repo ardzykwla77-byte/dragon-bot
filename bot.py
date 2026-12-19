@@ -92,7 +92,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await update.message.reply_text(f"✅ تم، ضفنا {pts} نقطة للزبون\nنقاطو هسي: {u['points']}")
             d["states"].pop(str(user.id),None); save_data(d); return
 
-async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     await query.edit_message_text(text="تمام، اخترت: " + query.data)
