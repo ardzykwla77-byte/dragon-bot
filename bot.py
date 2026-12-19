@@ -50,3 +50,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except: pass
         try: await q.message.delete()
         except: pass
+        await send_main(q,user,u)
+    else:
+        await update.message.reply_text(f"🐉 👑 𝐃𝐑𝐀𝐆𝐎𝐍 𝐒𝐓𝐎𝐑𝐄 👑 🐉\n\nأهلا بيك يا {user.first_name} 🎮\n\n🎁 نقاطك: {u['points']}\n👑 رتبتك: {get_rank(u['points'])}\n\nاختار من تحت 👇\n\n💡 لإرسال إشعار الدفع، ارسل صورة الإشعار هنا مباشرة", reply_markup=main_kb())
+        
