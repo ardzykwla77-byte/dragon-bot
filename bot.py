@@ -2,7 +2,7 @@ import os, json
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes
 
-TOKEN = os.getenv("9170646987:AAGGicjYxW8xBbfyXj6m4ilh3T_0Kcsn80I")
+TOKEN = os.getenv("BOT_TOKEN")
 DATA_FILE = "data.json"
 ADMIN_ID = 7428298199
 
