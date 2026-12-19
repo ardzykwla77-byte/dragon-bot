@@ -92,5 +92,19 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await update.message.reply_text(f"✅ تم، ضفنا {pts} نقطة للزبون\nنقاطو هسي: {u['points']}")
             d["states"].pop(str(user.id),None); save_data(d); return
 
-async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query=update.callback_query; await query.an
+async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    await query.edit_message_text(text="تمام، اخترت: " + query.data)
+
+def main():
+    token = os.getenv("BOT_TOKEN")
+    app = Application.builder().token(token).build()
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
+    app.add_handler(CallbackQueryHandler(button_handler))
+    print("Bot is running...")
+    app.run_polling()
+
+if __name__ == "__main__":
+    main()
