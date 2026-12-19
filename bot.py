@@ -77,7 +77,31 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     save_data(data)
     back=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 رجوع",callback_data="back")]])
     if query.data=="points":
-        await query.message.reply_text(f"🎁 نقاطك\n\nنقاطك: {u['points']}\n👑 رتبتك: {get_rank(u['points'])}\n\n💡 كل 1000 نقطة = 60 شدة ببجي", reply_markup=back)
+        # زرار الاستبدال - بيظهر طوالي حتى لو نقاطك 0
+        kb=InlineKeyboardMarkup([
+            [InlineKeyboardButton("🎁 استبدال 1000 نقطة = 60 شدة",callback_data="redeem_1000")],
+            [InlineKeyboardButton("🔙 رجوع",callback_data="back")]
+        ])
+        await query.message.reply_text(f"🎁 نقاطك\n\nنقاطك: {u['points']}\n👑 رتبتك: {get_rank(u['points'])}\n\n💡 كل 1000 نقطة = 60 شدة ببجي", reply_markup=kb)
+    elif query.data=="redeem_1000":
+        if u['points'] < 1000:
+            kb=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 رجوع",callback_data="back")]])
+            await query.message.reply_text(f"❌ نقاطك ما كافية\n\nعندك: {u['points']} / 1000\nلازم تتم 1000 نقطة عشان تستبدل 60 شدة", reply_markup=kb)
+            return
+        kb=InlineKeyboardMarkup([
+            [InlineKeyboardButton("✅ أيوا، استبدل",callback_data="confirm_redeem")],
+            [InlineKeyboardButton("❌ لا، رجوع",callback_data="back")]
+        ])
+        await query.message.reply_text(f"🎁 تأكيد الاستبدال\n\nح نخصم منك: 1000 نقطة\nح نديك: 60 شدة\nنقاطك المتبقية بعد الاستبدال: {u['points']-1000}\n\nمتأكد؟", reply_markup=kb)
+    elif query.data=="confirm_redeem":
+        if u['points'] < 1000:
+            await query.message.reply_text("❌ نقاطك ما كافية", reply_markup=back)
+            return
+        u['points'] -= 1000
+        u['total_spent'] = u.get('total_spent', 0) + 1
+        save_data(data)
+        kb=InlineKeyboardMarkup([[InlineKeyboardButton("💬 استلم من الدعم",url="https://t.me/draagon_store")],[InlineKeyboardButton("🔙 رجوع",callback_data="back")]])
+        await query.message.reply_text(f"✅ تم الاستبدال بنجاح!\n\n🎁 خصمنا: 1000 نقطة\n💰 ليك: 60 شدة\n🎁 نقاطك المتبقية: {u['points']}\n\n📩 رسل رسالة للدعم واكتب:\nاستبدلت 1000 نقطة = 60 شدة\nاسمك: {user.first_name}", reply_markup=kb)
     elif query.data=="rank":
         t="👑 الرتب:\n\n"
         for m,n in RANKS:
