@@ -57,7 +57,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await send_main(q,user,u)
     else:
         await update.message.reply_text(f"🐉 👑 DRAGON STORE 👑 🐉\n\nأهلا بيك يا {user.first_name}\n\n🎁 نقاطك: {u['points']}\n👑 رتبتك: {get_rank(u['points'])}\n\nاختار من تحت 👇\n\n💡 لإرسال إشعار الدفع، ارسل صورة الإشعار هنا", reply_markup=main_kb())
-
 async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query=update.callback_query
     await query.answer()
@@ -76,45 +75,41 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if u['points'] < 1000:
             await query.message.reply_text(f"❌ نقاطك غير كافية\n\nنقاطك: {u['points']}\nلازم 1000 على الأقل", reply_markup=back)
             return
-        # الخطوة 1: نطلب ID اللعبة
-        context.user_data['redeem_step'] = 'awaiting_game_id'
-        cancel_kb = InlineKeyboardMarkup([[InlineKeyboardButton("❌ إلغاء", callback_data="cancel_redeem")]])
-        await query.message.reply_text(
-            "🎁 استرداد النقاط\n\n"
-            "قبل ما نكمل، محتاجين بيانات الشحن:\n\n"
-            "🎮 الخطوة 1 / 2\n"
-            "اكتب الـ ID حق اللعبة تبعك:\n"
-            "مثال: 5123456789",
-            reply_markup=cancel_kb)
+        redeem_amount=(u['points']//1000)*1000
+        remain=u['points']-redeem_amount
+        kb=InlineKeyboardMarkup([
+            [InlineKeyboardButton(f"✅ تأكيد استرداد {redeem_amount} نقطة",callback_data=f"confirm_redeem_{redeem_amount}")],
+            [InlineKeyboardButton("🔙 رجوع",callback_data="back")]
+        ])
+        await query.message.reply_text(f"🎁 استرداد النقاط\n\nنقاطك: {u['points']}\nح يتم استرداد: {redeem_amount}\nح يفضل عندك: {remain}\n\nمتأكد؟", reply_markup=kb)
         return
 
-    if d=="cancel_redeem":
-        context.user_data.pop('redeem_step', None)
-        context.user_data.pop('redeem_game_id', None)
-        context.user_data.pop('redeem_player_name', None)
-        context.user_data.pop('redeem_amount', None)
-        await query.message.reply_text("❌ تم إلغاء الاسترداد", reply_markup=back)
-        return
-
-    if d=="confirm_redeem_final":
-        amount = context.user_data.get('redeem_amount', 0)
-        game_id = context.user_data.get('redeem_game_id', '-')
-        player_name = context.user_data.get('redeem_player_name', '-')
-        # نمسح الحالة المؤقتة
-        context.user_data.pop('redeem_step', None)
-        context.user_data.pop('redeem_game_id', None)
-        context.user_data.pop('redeem_player_name', None)
-        context.user_data.pop('redeem_amount', None)
-
+    if d.startswith("confirm_redeem_"):
+        amount=int(d.split("_")[-1])
         kb_admin=InlineKeyboardMarkup([
             [InlineKeyboardButton("✅ تم الشحن - ارسل تأكيد",callback_data=f"approve_redeem_{user.id}_{amount}")],
             [InlineKeyboardButton("❌ رفض",callback_data=f"reject_redeem_{user.id}_{amount}")]
         ])
-        await context.bot.send_message(ADMIN_ID,
-            f"🔥 طلب استرداد جديد 🔥\n\n"
-            f"👤 الزبون: @{user.username or user.first_name}\n"
-            f"🆔 تيليجرام ID: {user.id}\n\n"
-            f"🎮 ID اللعبة: {game_id}\n"
-            f"👤 اسم اللاعب: {player_name}\n\n"
-            f"💎 يريد استرداد: {amount} نقطة\n"
-            f"🎁 نقاطه الحالية:
+        await context.bot.send_message(ADMIN_ID, f"🔔 طلب استرداد جديد\n\nالزبون: @{user.username or user.first_name}\nID: {user.id}\nيريد استرداد: {amount} نقطة\nنقاطه: {u['points']}", reply_markup=kb_admin)
+        await query.message.reply_text("✅ تم ارسال طلب الاسترداد للادمن، انتظر التأكيد ⏳", reply_markup=back)
+        return
+
+    if d.startswith("approve_redeem_"):
+        _,_,uid,amount=d.split("_")
+        uid=int(uid); amount=int(amount)
+        data=load_data()
+        target=data.get(str(uid))
+        if not target:
+            await query.message.reply_text("الزبون غير موجود")
+            return
+        target['points']-=amount
+        save_data(data)
+        context.user_data['awaiting_confirm_photos']=uid
+        context.user_data['confirm_count']=0
+        context.user_data['redeem_amount']=amount
+        await query.message.reply_text(f"✅ تم خصم {amount} نقطة\n\nهسي ارسل صورتين التأكيد:\n1- صورة الشحن\n2- صورة تم الشحن بنجاح", reply_markup=back)
+        return
+
+    if d.startswith("reject_redeem_"):
+        _,_,uid,amount=d.split("_")
+        await context.bot.
