@@ -103,16 +103,6 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.message.reply_text("✅ تم ارسال طلب الاسترداد للادمن، انتظر التأكيد ⏳", reply_markup=back)
         return
 
-    if d.startswith("confirm_redeem_"):
-        amount=int(d.split("_")[-1])
-        kb_admin=InlineKeyboardMarkup([
-            [InlineKeyboardButton("✅ تم الشحن - ارسل تأكيد",callback_data=f"approve_redeem_{user.id}_{amount}")],
-            [InlineKeyboardButton("❌ رفض",callback_data=f"reject_redeem_{user.id}_{amount}")]
-        ])
-        await context.bot.send_message(ADMIN_ID, f"🔔 طلب استرداد جديد\n\nالزبون: @{user.username or user.first_name}\nID: {user.id}\nيريد استرداد: {amount} نقطة\nنقاطه: {u['points']}", reply_markup=kb_admin)
-        await query.message.reply_text("✅ تم ارسال طلب الاسترداد للادمن، انتظر التأكيد ⏳", reply_markup=back)
-        return
-
     if d.startswith("approve_redeem_"):
         _,_,uid,amount=d.split("_")
         uid=int(uid); amount=int(amount)
@@ -205,8 +195,35 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user=update.effective_user
+    txt=update.message.text.strip()
+    if user.id!=ADMIN_ID and context.user_data.get('redeem_step')=='awaiting_game_id':
+        if len(txt)<4:
+            await update.message.reply_text("⚠️ الـ ID دا شكلو قصير، اكتبو كامل 🎮")
+            return
+        context.user_data['redeem_game_id']=txt
+        context.user_data['redeem_step']='awaiting_player_name'
+        cancel_kb=InlineKeyboardMarkup([[InlineKeyboardButton("❌ إلغاء",callback_data="cancel_redeem")]])
+        await update.message.reply_text(f"✅ تمام، ID حقك: {txt}\n\n👤 الخطوة 2 / 2\nهسي اكتب اسم اللاعب حقك:\nمثال: DRAGON", reply_markup=cancel_kb)
+        return
+    if user.id!=ADMIN_ID and context.user_data.get('redeem_step')=='awaiting_player_name':
+        if len(txt)<2:
+            await update.message.reply_text("⚠️ الاسم قصير، اكتب اسم اللاعب كامل 👤")
+            return
+        context.user_data['redeem_player_name']=txt
+        context.user_data['redeem_step']='awaiting_confirm'
+        data=load_data()
+        u=get_user(data,user.id,user.username or user.first_name)
+        redeem_amount=(u['points']//1000)*1000
+        remain=u['points']-redeem_amount
+        context.user_data['redeem_amount']=redeem_amount
+        game_id=context.user_data.get('redeem_game_id')
+        kb=InlineKeyboardMarkup([
+            [InlineKeyboardButton(f"✅ نعم، استرد {redeem_amount} نقطة",callback_data="confirm_redeem_final")],
+            [InlineKeyboardButton("❌ إلغاء",callback_data="cancel_redeem")]
+        ])
+        await update.message.reply_text(f"🐉🎁 تأكيد الاسترداد 🎁🐉\n\n🎮 ID اللعبة: {game_id}\n👤 اسم اللاعب: {txt}\n━━━━━━━━━━━━━━━\n🎁 نقاطك: {u['points']}\n💎 ح تسترد: {redeem_amount} نقطة\n💰 ح يفضل ليك: {remain} نقطة\n\nمتأكد؟", reply_markup=kb)
+        return
     if user.id==ADMIN_ID and 'awaiting_points_for' in context.user_data:
-        txt=update.message.text.strip()
         if not txt.isdigit():
             await update.message.reply_text("اكتب رقم بس، مثال: 500")
             return
