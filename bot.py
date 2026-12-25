@@ -10,11 +10,11 @@ DATA_FILE = "data.json"
 BACKUP_FILE = "data.json.bak"
 ADMIN_ID = 7428298199
 MAX_POINTS_PER_SEND = 10000
-PHOTO_COOLDOWN = 10  # ثانية
+PHOTO_COOLDOWN = 10
 
 RANKS = [(0,"🥉 برونزي"),(500,"🥈 فضي"),(1500,"🥇 ذهبي"),(3000,"💎 بلاتيني"),(6000,"👑 ماسي"),(10000,"🐉 تنين")]
 DATA_LOCK = threading.Lock()
-LAST_PHOTO = {}  # uid -> timestamp
+LAST_PHOTO = {}
 
 def load_data():
     with DATA_LOCK:
@@ -32,7 +32,6 @@ def load_data():
 
 def save_data(data):
     with DATA_LOCK:
-        # نسخة احتياطية قبل الكتابة
         try:
             if os.path.exists(DATA_FILE):
                 shutil.copy(DATA_FILE, BACKUP_FILE)
@@ -51,7 +50,6 @@ def get_rank(total_spent):
 
 def get_user(data, uid, name):
     users = data.setdefault("users", {})
-    # تصفير نقاط الشهر لو دخلنا شهر جديد
     cur_month = datetime.now().strftime("%Y-%m")
     if data.get("month") != cur_month:
         data["month"] = cur_month
@@ -60,7 +58,6 @@ def get_user(data, uid, name):
     key = str(uid)
     if key not in users:
         users[key] = {"name": name, "points": 0, "total_spent": 0, "monthly_points": 0}
-    # ترقية للزبائن القدام: لو مافي total_spent خليها = points القديمة
     users[key].setdefault("total_spent", users[key].get("points",0))
     users[key].setdefault("monthly_points", 0)
     users[key]["name"] = name
@@ -76,10 +73,6 @@ def main_kb():
         [InlineKeyboardButton("💬 الدعم",url="https://t.me/draagon_store")],
     ])
 
-async def send_main(query, user, u):
-    text=f"🐉 👑 DRAGON STORE 👑 🐉\n\nأهلا بيك يا {user.first_name}\n\n🎁 نقاطك: {u['points']}\n👑 رتبتك: {get_rank(u['total_spent'])}\n\nاختار من تحت 👇"
-    await query.message.reply_text(text, reply_markup=main_kb())
-
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_chat.type != "private": return
     data=load_data()
@@ -92,33 +85,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except: pass
         try: await q.message.delete()
         except: pass
-        await send_main(q,user,u)
+        await q.message.reply_text(f"🐉 👑 DRAGON STORE 👑 🐉\n\nأهلا بيك يا {user.first_name}\n\n🎁 نقاطك: {u['points']}\n👑 رتبتك: {get_rank(u['total_spent'])}\n\nاختار من تحت 👇\n\n💡 لإرسال إشعار الدفع، ارسل صورة الإشعار هنا", reply_markup=main_kb())
     else:
         await update.message.reply_text(f"🐉 👑 DRAGON STORE 👑 🐉\n\nأهلا بيك يا {user.first_name}\n\n🎁 نقاطك: {u['points']}\n👑 رتبتك: {get_rank(u['total_spent'])}\n\nاختار من تحت 👇\n\n💡 لإرسال إشعار الدفع، ارسل صورة الإشعار هنا", reply_markup=main_kb())
-
-async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query=update.callback_query
-    await query.answer()
-    try: await query.edit_message_reply_markup(reply_markup=None)
-    except: pass
-    try: await query.message.delete()
-    except: pass
-    data=load_data()
-    user=query.from_user
-    u=get_user(data,user.id,user.username or user.first_name)
-    save_data(data)
-    back=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 رجوع",callback_data="back")]])
-    d=query.data
-
-    # ===== أزرار الأدمن - تحقق أولاً =====
-    if d.startswith(("approve_redeem_","reject_redeem_","verify_","send_points_")):
-        if not is_admin(user.id):
-            await query.message.reply_text("❌ ما عندك صلاحية")
-            return
-
-    if d=="redeem":
-        if u['points'] < 1000:
-            await query.message.reply_text(f"❌ نقاطك غير كافية\n\nنقاطك: {u['points']}\nلازم 1000 على الأقل", reply_markup=back)
-            return
-        context.user_data['redeem_step']='awaiting_game_id'
-        can
