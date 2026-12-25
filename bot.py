@@ -88,3 +88,24 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await q.message.reply_text(f"🐉 👑 DRAGON STORE 👑 🐉\n\nأهلا بيك يا {user.first_name}\n\n🎁 نقاطك: {u['points']}\n👑 رتبتك: {get_rank(u['total_spent'])}\n\nاختار من تحت 👇\n\n💡 لإرسال إشعار الدفع، ارسل صورة الإشعار هنا", reply_markup=main_kb())
     else:
         await update.message.reply_text(f"🐉 👑 DRAGON STORE 👑 🐉\n\nأهلا بيك يا {user.first_name}\n\n🎁 نقاطك: {u['points']}\n👑 رتبتك: {get_rank(u['total_spent'])}\n\nاختار من تحت 👇\n\n💡 لإرسال إشعار الدفع، ارسل صورة الإشعار هنا", reply_markup=main_kb())
+async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query=update.callback_query
+    await query.answer()
+    try: await query.edit_message_reply_markup(reply_markup=None)
+    except: pass
+    try: await query.message.delete()
+    except: pass
+    data=load_data()
+    user=query.from_user
+    u=get_user(data,user.id,user.username or user.first_name)
+    save_data(data)
+    back=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 رجوع",callback_data="back")]])
+    d=query.data
+
+    if d.startswith(("approve_redeem_","reject_redeem_","verify_","send_points_")):
+        if not is_admin(user.id):
+            await query.message.reply_text("❌ ما عندك صلاحية")
+            return
+
+    if d=="back":
+        await query.message.reply_text(f"🐉 👑 DRAGON STORE 👑 🐉\n\nأهلا بيك يا {user.first_name}\n\n🎁 نقاطك: {u['points']}\n👑 رتبتك: {get_rank(u['total_spent'])}\n\nاخت
