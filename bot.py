@@ -109,3 +109,69 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if d=="back":
         await query.message.reply_text(f"🐉 👑 DRAGON STORE 👑 🐉\n\nأهلا بيك يا {user.first_name}\n\n🎁 نقاطك: {u['points']}\n👑 رتبتك: {get_rank(u['total_spent'])}\n\nاخت
+async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_chat.type != "private": return
+    user=update.effective_user
+    # خطوة الاسترداد
+    if context.user_data.get('redeem_step')=='awaiting_game_id':
+        game_id=update.message.text.strip()
+        context.user_data['redeem_game_id']=game_id
+        context.user_data['redeem_step']='awaiting_points'
+        await update.message.reply_text("كم نقطة داير تسترد؟ (1000 أو أكتر)\n\nمثال: 1000")
+        return
+    if context.user_data.get('redeem_step')=='awaiting_points':
+        try:
+            pts=int(update.message.text.strip())
+        except:
+            await update.message.reply_text("❌ اكتب رقم بس، مثال: 1000")
+            return
+        data=load_data()
+        u=get_user(data,user.id,user.username or user.first_name)
+        if pts < 1000:
+            await update.message.reply_text("❌ أقل شي 1000 نقطة")
+            return
+        if pts > u['points']:
+            await update.message.reply_text(f"❌ نقاطك ما كافية، عندك {u['points']}")
+            return
+        rid=str(uuid.uuid4())[:8]
+        data.setdefault("redeems",{})[rid]={"user_id":user.id,"game_id":context.user_data.get('redeem_game_id'),"points":pts,"status":"pending","time":datetime.now().isoformat()}
+        save_data(data)
+        context.user_data.clear()
+        await update.message.reply_text(f"✅ تم إرسال طلبك!\n\n🎮 Game ID: {data['redeems'][rid]['game_id']}\n🎁 النقاط: {pts}\n⏳ في انتظار موافقة الأدمن")
+        kb=InlineKeyboardMarkup([[InlineKeyboardButton("✅ قبول",callback_data=f"approve_redeem_{rid}"),InlineKeyboardButton("❌ رفض",callback_data=f"reject_redeem_{rid}")]])
+        try:
+            await context.bot.send_message(chat_id=ADMIN_ID, text=f"🔔 طلب استرداد جديد\n\n👤 {user.username or user.first_name} ({user.id})\n🎮 Game ID: {data['redeems'][rid]['game_id']}\n🎁 النقاط: {pts}", reply_markup=kb)
+        except: pass
+        return
+    # لو رسل صورة إشعار دفع
+    if update.message.photo:
+        now=time.time()
+        last=LAST_PHOTO.get(user.id,0)
+        if now-last < PHOTO_COOLDOWN:
+            await update.message.reply_text(f"⏳ انتظر {int(PHOTO_COOLDOWN-(now-last))} ثانية قبل ما ترسل تاني")
+            return
+        LAST_PHOTO[user.id]=now
+        data=load_data()
+        u=get_user(data,user.id,user.username or user.first_name)
+        save_data(data)
+        pid=str(uuid.uuid4())[:8]
+        kb=InlineKeyboardMarkup([[InlineKeyboardButton("✅ مراجعة",callback_data=f"verify_{pid}")]])
+        await update.message.reply_text("✅ تم استلام صورة الإشعار!\n⏳ في انتظار مراجعة الأدمن")
+        try:
+            await context.bot.send_photo(chat_id=ADMIN_ID, photo=update.message.photo[-1].file_id, caption=f"📸 إشعار دفع جديد\n\n👤 {user.username or user.first_name} ({user.id})\n🆔 {pid}", reply_markup=kb)
+        except: pass
+        return
+    # أي رسالة عادية
+    await update.message.reply_text("👋 ارسل /start عشان تشوف القائمة", reply_markup=main_kb())
+
+async def sendpoints(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("❌ ما عندك صلاحية")
+        return
+    if len(context.args) < 2:
+        await update.message.reply_text("الاستخدام: /sendpoints <id> <نقاط>\nمثال: /sendpoints 123456 500")
+        return
+    try:
+        target_id=int(context.args[0]); pts=int(context.args[1])
+    except:
+        await update.message.reply_text("
