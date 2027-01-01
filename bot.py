@@ -272,6 +272,16 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except:
             await update.message.reply_text("الصيغة: /price ID السعر\nمثال: /price 123456 سعر الـ 300 UC بي 70ج.س لي اكمال الطلب")
         return
+            # لو الأدمن رسل أي رسالة عادية بعد الطلب - ارسلها لآخر زبون طلب
+    if is_admin(user.id) and update.message.text and not update.message.text.startswith("/"):
+        done_orders = [uid for uid, o in orders.items() if o.get("step") == "done"]
+        if done_orders:
+            target = done_orders[-1]
+            full = f"{update.message.text}\n\n{BANK_TEXT}"
+            kb = InlineKeyboardMarkup([[InlineKeyboardButton("📤 إرسال الاشعار", callback_data="send_receipt")]])
+            await context.bot.send_message(target, full, reply_markup=kb)
+            await update.message.reply_text("✅ اترسلت للزبون")
+            return
     if is_admin(user.id) and user.id in waiting_success_img and update.message.photo:
         target=waiting_success_img.pop(user.id)
         await context.bot.send_photo(target, update.message.photo[-1].file_id, caption="✅ تم شحن حسابك بنجاح! شكراً لثقتك في 𝐃𝐑𝐀𝐆𝐎𝐍 🐉")
