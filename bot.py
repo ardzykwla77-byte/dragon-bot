@@ -171,3 +171,74 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         waiting_receipt.discard(target)
         await query.message.reply_text("✅ تم إنهاء الجلسة ومسح كل البيانات.")
         return
+    if d.startswith(("approve_redeem_","reject_redeem_","verify_","send_points_")):
+        if not is_admin(user.id):
+            await query.message.reply_text("❌ ما عندك صلاحية")
+            return
+    if d=="back":
+        if is_admin(user.id):
+            await query.message.reply_text(f"🐉 👑 DRAGON STORE 👑 🐉\n\nأهلا بيك يا مالك المتجر 👑", reply_markup=main_kb())
+        else:
+            await query.message.reply_text(f"🐉 👑 DRAGON STORE 👑 🐉\n\nأهلا بيك يا {user.first_name}\n\n🎁 نقاطك: {u['points']}\n👑 رتبتك: {get_rank(u['total_spent'])}\n\nاختار من تحت 👇", reply_markup=main_kb())
+        return
+    if d=="points":
+        await query.message.reply_text(f"🎁 نقاطك: {u['points']}\n💰 إجمالي صرفك: {u['total_spent']}\n📅 نقاط الشهر: {u['monthly_points']}", reply_markup=back)
+        return
+    if d=="rank":
+        await query.message.reply_text(f"👑 رتبتك: {get_rank(u['total_spent'])}\n\n🥉 برونزي: 0\n🥈 فضي: 500\n🥇 ذهبي: 1500\n💎 بلاتيني: 3000\n👑 ماسي: 6000\n🐉 تنين: 10000", reply_markup=back)
+        return
+    if d=="top":
+        users=sorted(data.get("users",{}).values(), key=lambda x: x.get("monthly_points",0), reverse=True)[:10]
+        txt="🏆 صدارة الشهر 🏆\n\n"
+        for i,x in enumerate(users,1):
+            txt+=f"{i}. {x.get('name','-')} - {x.get('monthly_points',0)} نقطة\n"
+        if not users: txt+="لسه مافي نقاط الشهر دا"
+        await query.message.reply_text(txt, reply_markup=back)
+        return
+    if d=="redeem":
+        if u['points'] < 1000:
+            await query.message.reply_text(f"❌ نقاطك غير كافية\n\nنقاطك: {u['points']}\nلازم 1000 على الأقل", reply_markup=back)
+            return
+        context.user_data['redeem_step']='awaiting_game_id'
+        await query.message.reply_text("🎁 استرداد النقاط\n\nاكتب الـ Game ID حقك:", reply_markup=back)
+        return
+    if d.startswith("approve_redeem_"):
+        rid=d.replace("approve_redeem_","")
+        redeems=data.setdefault("redeems",{})
+        if rid not in redeems:
+            await query.message.reply_text("❌ الطلب ما موجود")
+            return
+        r=redeems[rid]
+        if r.get("status")!="pending":
+            await query.message.reply_text("⚠️ الطلب اتعالج قبل كدا")
+            return
+        uid=str(r["user_id"])
+        target=data["users"].get(uid)
+        if not target or target["points"] < r["points"]:
+            r["status"]="rejected"
+            save_data(data)
+            await query.message.reply_text("❌ نقاط الزبون ما كافية")
+            return
+        target["points"]-=r["points"]
+        r["status"]="approved"
+        save_data(data)
+        await query.message.reply_text(f"✅ تم قبول استرداد {r['points']} نقطة لـ {target.get('name')}")
+        try:
+            await context.bot.send_message(chat_id=r["user_id"], text=f"✅ تم قبول طلبك!\nتم خصم {r['points']} نقطة\nGame ID: {r.get('game_id')}")
+        except: pass
+        return
+    if d.startswith("reject_redeem_"):
+        rid=d.replace("reject_redeem_","")
+        redeems=data.setdefault("redeems",{})
+        if rid in redeems:
+            redeems[rid]["status"]="rejected"
+            save_data(data)
+            await query.message.reply_text("❌ تم رفض الطلب")
+            try:
+                await context.bot.send_message(chat_id=redeems[rid]["user_id"], text="❌ تم رفض طلب الاسترداد")
+            except: pass
+        return
+    if d.startswith("verify_"):
+        pid=d.replace("verify_","")
+        await query.message.reply_text(f"📸 صورة {pid} تم استلامها للمراجعة\n\nللإضافة اكتب في البوت:\n/sendpoints <id> <نقاط>", reply_markup=back)
+        return
