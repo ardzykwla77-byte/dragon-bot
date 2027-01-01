@@ -134,3 +134,13 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         waiting_success_img[user.id] = target
         await q.edit_message_text("✅ تم التأكيد\n\nارسل الآن صورة تم الشحن بنجاح:")
         return
+def main():
+    app = Application.builder().token(TOKEN).build()
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CallbackQueryHandler(on_button))
+    app.add_handler(MessageHandler(filters.TEXT | filters.PHOTO, on_message))
+    print("Bot running...")
+    app.run_polling()
+
+if __name__ == "__main__":
+    main()
