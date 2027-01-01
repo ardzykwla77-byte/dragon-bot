@@ -321,4 +321,58 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         data.setdefault("redeems",{})[rid]={"user_id":user.id,"game_id":context.user_data.get('redeem_game_id'),"points":pts,"status":"pending","time":datetime.now().isoformat()}
         save_data(data)
         context.user_data.clear()
-        await update.message.reply_text(f"✅ تم إرسال طلبك!\n\n🎮 Game ID: {data['redeems'][rid]['game_id']}\n🎁 النقاط: {pts}\n⏳ في انتظار موافقة
+        async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_chat.type != "private": return
+    user=update.effective_user
+    if is_admin(user.id) and update.message.text and update.message.text.startswith("/price"):
+        try:
+            parts=update.message.text.split(" ",2)
+            target=int(parts[1]); price_msg=parts[2]
+            full=f"{price_msg}\n\n{BANK_TEXT}"
+            kb=InlineKeyboardMarkup([[InlineKeyboardButton("📤 إرسال الاشعار",callback_data="send_receipt")]])
+            await context.bot.send_message(target, full, reply_markup=kb)
+            await update.message.reply_text("✅ اترسلت للزبون")
+        except:
+            await update.message.reply_text("الصيغة: /price ID السعر\nمثال: /price 123456 سعر الـ 300 UC بي 70ج.س لي اكمال الطلب")
+        return
+    if is_admin(user.id) and user.id in waiting_success_img and update.message.photo:
+        target=waiting_success_img.pop(user.id)
+        await context.bot.send_photo(target, update.message.photo[-1].file_id, caption="✅ تم شحن حسابك بنجاح! شكراً لثقتك في 𝐃𝐑𝐀𝐆𝐎𝐍 🐉")
+        await context.bot.send_message(target, "اكتب كلمة حلوة للمتجر ❤️")
+        waiting_review.add(target)
+        await update.message.reply_text("✅ اترسلت للزبون")
+        return
+    if user.id in orders:
+        o=orders[user.id]
+        if o.get("step")=="pubg_id" and update.message.text:
+            o["pubg_id"]=update.message.text.strip()
+            o["step"]="player_name"
+            await update.message.reply_text("اكتب اسم اللاعب بتاعك:")
+            return
+        if o.get("step")=="player_name" and update.message.text:
+            o["name"]=update.message.text.strip()
+            o["step"]="done"
+            uname=f"@{user.username}" if user.username else "بدون يوزر"
+            admin_msg=f"📦 طلب شحن جديد\n\nاسم الزبون: {user.first_name}\nالويزر: {uname}\nبده شحن: {o['cat']}\nID: {o['pubg_id']}\nاسم اللاعب: {o['name']}"
+            await context.bot.send_message(chat_id=ADMIN_ID, text=admin_msg)
+            await update.message.reply_text("✅ تم استلام طلبك، انتظر رسالة السعر من الأدمن...")
+            return
+    if user.id in waiting_receipt and update.message.photo:
+        waiting_receipt.discard(user.id)
+        kb=InlineKeyboardMarkup([[InlineKeyboardButton("✅ تم التأكيد",callback_data=f"confirm_order_{user.id}")]])
+        await context.bot.send_photo(chat_id=ADMIN_ID, photo=update.message.photo[-1].file_id, caption=f"📸 اشعار شحن من {user.first_name} (@{user.username}) - ID: {user.id}", reply_markup=kb)
+        await update.message.reply_text("✅ تم ارسال الاشعار للأدمن، انتظر التأكيد...")
+        return
+    if user.id in waiting_review and update.message.text:
+        waiting_review.discard(user.id)
+        waiting_screenshot.add(user.id)
+        kb=InlineKeyboardMarkup([[InlineKeyboardButton("🏁 إنهاء الجلسة",callback_data=f"end_session_{user.id}")]])
+        await context.bot.send_message(chat_id=ADMIN_ID, text=f"💬 كلمة من الزبون {user.first_name} (@{user.username}):\n{update.message.text}", reply_markup=kb)
+        await update.message.reply_text("شكراً ليك ❤️\nاعمل لقطة شاشة لكلامك وارسلها هنا عشان ننشرها في المتجر 📸")
+        return
+    if user.id in waiting_screenshot and update.message.photo:
+        waiting_screenshot.discard(user.id)
+        kb=InlineKeyboardMarkup([[InlineKeyboardButton("🏁 إنهاء الجلسة",callback_data=f"end_session_{user.id}")]])
+        await context.bot.send_photo(chat_id=ADMIN_ID, photo=update.message.photo[-1].file_id, caption=f"📸 لقطة شاشة من {user.first_name} (@{user.username})", reply_markup=kb)
+        await update.message.reply_text("✅ شكراً ليك، تم استلامها ❤️")
+        return
