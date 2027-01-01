@@ -88,3 +88,86 @@ def main_kb():
         [InlineKeyboardButton("⚡ شحن الحساب",callback_data="charge"),InlineKeyboardButton("🛒 شراء حساب",callback_data="buy")],
         [InlineKeyboardButton("💬 الدعم",url="https://t.me/draagon_store")],
     ])
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_chat.type != "private": return
+    data=load_data()
+    user=update.effective_user
+    u=get_user(data,user.id,user.username or user.first_name)
+    save_data(data)
+    if is_admin(user.id):
+        txt = f"🐉 👑 DRAGON STORE 👑 🐉\n\nأهلا بيك يا مالك المتجر 👑 {user.first_name}\n\nانت في وضع المالك، ما زبون.\n\nاختار من تحت 👇"
+    else:
+        txt = f"🐉 👑 DRAGON STORE 👑 🐉\n\nأهلا بيك يا {user.first_name}\n\n🎁 نقاطك: {u['points']}\n👑 رتبتك: {get_rank(u['total_spent'])}\n\nاختار من تحت 👇\n\n💡 لإرسال إشعار الدفع، ارسل صورة الإشعار هنا"
+    if update.callback_query:
+        q=update.callback_query
+        try: await q.edit_message_reply_markup(reply_markup=None)
+        except: pass
+        try: await q.message.delete()
+        except: pass
+        await q.message.reply_text(txt, reply_markup=main_kb())
+    else:
+        await update.message.reply_text(txt, reply_markup=main_kb())
+
+async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query=update.callback_query
+    await query.answer()
+    try: await query.edit_message_reply_markup(reply_markup=None)
+    except: pass
+    try: await query.message.delete()
+    except: pass
+    data=load_data()
+    user=query.from_user
+    u=get_user(data,user.id,user.username or user.first_name)
+    save_data(data)
+    back=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 رجوع",callback_data="back")]])
+    d=query.data
+
+    if d=="buy":
+        await query.message.reply_text(f"🛒 لشراء حساب تواصل مع الأدمن:\n{ADMIN_USER}", reply_markup=back)
+        return
+    if d=="charge":
+        kb=InlineKeyboardMarkup([
+            [InlineKeyboardButton("60 UC",callback_data="cat_60"),InlineKeyboardButton("300 UC",callback_data="cat_300")],
+            [InlineKeyboardButton("600 UC",callback_data="cat_600"),InlineKeyboardButton("1500 UC",callback_data="cat_1500")],
+            [InlineKeyboardButton("3000 UC",callback_data="cat_3000")],
+            [InlineKeyboardButton("🔙 رجوع",callback_data="back")],
+        ])
+        await query.message.reply_text("⚡ اختار فئة الشحن:", reply_markup=kb)
+        return
+    if d.startswith("cat_"):
+        cat=d.replace("cat_","")+" UC"
+        orders[user.id]={"cat":cat,"step":"confirm"}
+        kb=InlineKeyboardMarkup([
+            [InlineKeyboardButton("✅ تأكيد",callback_data="confirm_cat")],
+            [InlineKeyboardButton("🔙 رجوع للفئات",callback_data="charge")],
+        ])
+        await query.message.reply_text(f"اخترت: {cat}\nتأكد ودوس تأكيد:", reply_markup=kb)
+        return
+    if d=="confirm_cat":
+        if user.id in orders:
+            orders[user.id]["step"]="pubg_id"
+        await query.message.reply_text("اكتب الـ ID بتاعك في ببجي:")
+        return
+    if d=="send_receipt":
+        waiting_receipt.add(user.id)
+        await query.message.reply_text("ارسل صورة الاشعار هسي 📸")
+        return
+    if d.startswith("confirm_order_"):
+        if not is_admin(user.id):
+            await query.message.reply_text("❌ ما عندك صلاحية")
+            return
+        target=int(d.replace("confirm_order_",""))
+        waiting_success_img[user.id]=target
+        await query.message.reply_text("تمام ✅\nارسل صورة تم الشحن بنجاح عشان ارسلها للزبون 📸")
+        return
+    if d.startswith("end_session_"):
+        if not is_admin(user.id):
+            await query.message.reply_text("❌ ما عندك صلاحية")
+            return
+        target=int(d.replace("end_session_",""))
+        orders.pop(target,None)
+        waiting_review.discard(target)
+        waiting_screenshot.discard(target)
+        waiting_receipt.discard(target)
+        await query.message.reply_text("✅ تم إنهاء الجلسة ومسح كل البيانات.")
+        return
