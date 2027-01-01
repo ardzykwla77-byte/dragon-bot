@@ -85,3 +85,52 @@ async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await track(context, ADMIN_ID, m)
         await update.message.reply_text("✅ تم استلام طلبك، انتظر السعر من الأدمن")
         return
+async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    user = q.from_user
+    users.setdefault(user.id, {"points": 0, "name": user.first_name})
+    data = q.data
+
+    if data == "back":
+        await q.edit_message_text("اختر من القائمة:", reply_markup=main_kb())
+        return
+
+    if data == "order":
+        await q.edit_message_text("اختر الباقة:", reply_markup=cats_kb())
+        return
+
+    if data == "my_points":
+        await q.edit_message_text(f"🎁 نقاطك: {users[user.id].get('points',0)} نقطة", reply_markup=main_kb())
+        return
+
+    if data.startswith("cat_"):
+        cat = data.replace("cat_", "")
+        orders[user.id] = {"cat": cat, "step": "wait_id"}
+        await q.edit_message_text(f"اخترت: {cat}\n\nارسل ID ببجي حقك:")
+        return
+
+    if data == "send_receipt":
+        orders[user.id] = orders.get(user.id, {})
+        orders[user.id]["step"] = "wait_receipt"
+        await q.edit_message_text("📤 ارسل صورة الاشعار:")
+        return
+
+    if data == "end_session":
+        uid = user.id
+        if uid in session_msgs:
+            for mid in session_msgs.get(uid, []):
+                try: await context.bot.delete_message(uid, mid)
+                except: pass
+            session_msgs[uid] = []
+        orders.pop(uid, None)
+        try: await q.edit_message_text("✅ تم مسح جميع رسائل الجلسة حرفياً")
+        except: await context.bot.send_message(uid, "✅ تم مسح جميع رسائل الجلسة حرفياً")
+        return
+
+    # أزرار الأدمن
+    if data.startswith("confirm_"):
+        target = int(data.replace("confirm_", ""))
+        waiting_success_img[user.id] = target
+        await q.edit_message_text("✅ تم التأكيد\n\nارسل الآن صورة تم الشحن بنجاح:")
+        return
