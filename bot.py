@@ -245,6 +245,22 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def on_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_chat.type != "private": return
     user=update.effective_user
+        # الأدمن يعمل رد Reply على رسالة الطلب ويكتب السعر - أسهل طريقة
+    if is_admin(user.id) and update.message.text and update.message.reply_to_message:
+        try:
+            import re
+            orig = update.message.reply_to_message.text or update.message.reply_to_message.caption or ""
+            m = re.search(r"Telegram ID:\s*(\d+)", orig)
+            if m:
+                target = int(m.group(1))
+                full = f"{update.message.text}\n\n{BANK_TEXT}"
+                kb = InlineKeyboardMarkup([[InlineKeyboardButton("📤 إرسال الاشعار", callback_data="send_receipt")]])
+                await context.bot.send_message(target, full, reply_markup=kb)
+                await update.message.reply_text("✅ اترسلت للزبون")
+                return
+        except Exception as e:
+            await update.message.reply_text(f"❌ ما قدرت ارسلها: {e}")
+            return
     if is_admin(user.id) and update.message.text and update.message.text.startswith("/price"):
         try:
             parts=update.message.text.split(" ",2)
