@@ -21,3 +21,17 @@ waiting_points_btn = {}
 session_msgs = {}
 
 CATS = ["60 UC", "325 UC", "660 UC", "1800 UC"]
+def main_kb():
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("🛒 طلب شحن", callback_data="order")],
+        [InlineKeyboardButton("🎁 نقاطي", callback_data="my_points")],
+        [InlineKeyboardButton("❌ انهاء الجلسة", callback_data="end_session")],
+    ])
+
+def cats_kb():
+    kb = [[InlineKeyboardButton(c, callback_data=f"cat_{c}")] for c in CATS]
+    kb.append([InlineKeyboardButton("🔙 رجوع", callback_data="back")])
+    return InlineKeyboardMarkup(kb)
+
+async def track(context, chat_id, msg):
+    session_msgs.setdefault(chat_id, []).append(msg.message_id)
