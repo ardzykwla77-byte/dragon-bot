@@ -22,15 +22,16 @@ session_msgs = {}
 
 CATS = ["60 UC", "325 UC", "660 UC", "1800 UC"]
 def main_kb():
+def main_kb():
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("🛒 طلب شحن", callback_data="order")],
-        [InlineKeyboardButton("💰 الأسعار", callback_data="prices")],
-        [InlineKeyboardButton("🎁 نقاطي", callback_data="my_points")],
-        [InlineKeyboardButton("📦 طلباتي", callback_data="my_orders")],
-        [InlineKeyboardButton("📞 تواصل مع الأدمن", callback_data="support")],
-        [InlineKeyboardButton("❌ انهاء الجلسة", callback_data="end_session")],
+        [InlineKeyboardButton("🎁 نقاطي", callback_data="my_points"),
+         InlineKeyboardButton("🛒 المتجر", callback_data="order")],
+        [InlineKeyboardButton("🏆 صدارة الشهر", callback_data="leaderboard"),
+         InlineKeyboardButton("👑 رتبتي", callback_data="my_rank")],
+        [InlineKeyboardButton("🎁 استرداد النقاط", callback_data="redeem")],
+        [InlineKeyboardButton("💬 الدعم", callback_data="support")],
     ])
-
+       
 def cats_kb():
     kb = [[InlineKeyboardButton(c, callback_data=f"cat_{c}")] for c in CATS]
     kb.append([InlineKeyboardButton("🔙 رجوع", callback_data="back")])
